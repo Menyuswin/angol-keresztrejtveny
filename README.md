@@ -56,6 +56,10 @@ nyomtat a meghatározásokkal, papíros kitöltéshez).
 
 Négy nehézségi szint: Könnyű (12 szó), Közepes (18), Nehéz (26), Profi (34).
 
+**Szavak** választó a fejlécben: *Mind*, *Csak a saját szavaim* (a mentett
+fordításaid) vagy *Csak a gyakori szavak*. A választás megmarad, a félbehagyott
+rejtvény pedig a saját forrásával folytatódik.
+
 ## Eredmények és mentés
 
 - **Félbehagyott rejtvény:** a rács minden beírás után elmentődik. Az app

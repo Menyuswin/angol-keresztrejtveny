@@ -242,11 +242,13 @@
     keszlet = keszlet.filter(function (t) { return t.answer.length <= meret; });
 
     // Bo jeloltlista kell, hogy a celszamot biztosan elerjuk.
-    var jeloltSzam = Math.min(keszlet.length, Math.max(darab * 12, 150));
+    var jeloltSzam = Math.min(keszlet.length, Math.max(darab * 12, 300));
 
     var legjobb = null;
-    // Tobb kiserlet, a legtobb szot elhelyezo racsot tartjuk meg.
-    for (var kiserlet = 0; kiserlet < 8; kiserlet++) {
+    // Tobb kiserlet, a legtobb szot elhelyezo racsot tartjuk meg. Kisebb
+    // szokeszletnel (pl. csak a gyakori szavak) tobbszor kell probalkozni,
+    // de amint teli a racs, megallunk, igy ez altalaban 1-2 kiserlet.
+    for (var kiserlet = 0; kiserlet < 40; kiserlet++) {
       var rnd = rngKeszit(mag + kiserlet * 7919);
       var valogatott = veletlenSorrend(keszlet, rnd).slice(0, jeloltSzam);
 

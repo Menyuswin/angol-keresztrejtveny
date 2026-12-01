@@ -739,4 +739,6 @@ window.SZOSZEDET_GYAKORI = [
   ["WORTHLESS","értéktelen"],
   ["YIELD","enged, hozam"]
 ];
-window.SZOSZEDET = window.SZOSZEDET.concat(window.SZOSZEDET_GYAKORI);
+// A teljes keszlet; a sajat szavak kulon is elerhetok a "csak a sajat szavaim" beallitashoz.
+window.SZOSZEDET_SAJAT = window.SZOSZEDET;
+window.SZOSZEDET = window.SZOSZEDET_SAJAT.concat(window.SZOSZEDET_GYAKORI);

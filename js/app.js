@@ -29,7 +29,7 @@
    'betu-gomb', 'szo-gomb', 'megold-gomb', 'torol-gomb', 'nyomtat-gomb',
    'siker', 'siker-szoveg', 'siker-gomb', 'aktualis-definicio',
    'aktualis-jeloles', 'aktualis-szoveg', 'szoszedet-meret', 'verzio',
-   'udvozlo', 'udvozlo-szoveg', 'udvozlo-bezar'
+   'udvozlo', 'udvozlo-szoveg', 'udvozlo-bezar', 'szoforras'
   ].forEach(function (id) {
     elem[id] = document.getElementById(id);
   });
@@ -109,6 +109,7 @@
     });
     window.Tarolo.folyamatbanMent({
       szint: allapot.szint,
+      szoforras: allapot.szoforras,
       feladvany: allapot.feladvany,
       betuk: betuk,
       felfedettCellak: felfedett,
@@ -132,6 +133,8 @@
   function rejtvenytFolytat(m) {
     allapot.szint = m.szint;
     elem['nehezseg'].value = m.szint;
+    allapot.szoforras = ervenyesForras(m.szoforras || window.Tarolo.beallitasok().szoforras);
+    elem['szoforras'].value = allapot.szoforras;
     allapot.feladvany = m.feladvany;
     allapot.bevitelek = {};
     allapot.aktivSzo = null;
@@ -173,13 +176,25 @@
     });
   }
 
+  /* A valasztott szoforras szerinti keszlet (mind / csak sajat / csak gyakori). */
+  var SZOFORRASOK = {
+    mind: function () { return window.SZOSZEDET; },
+    sajat: function () { return window.SZOSZEDET_SAJAT || window.SZOSZEDET; },
+    gyakori: function () { return window.SZOSZEDET_GYAKORI || window.SZOSZEDET; }
+  };
+
+  function ervenyesForras(f) { return SZOFORRASOK[f] ? f : 'mind'; }
+
   function ujRejtveny() {
     var szintKulcs = SZINTEK[elem['nehezseg'].value] ? elem['nehezseg'].value : 'kozepes';
     var szint = SZINTEK[szintKulcs];
+    var forras = ervenyesForras(elem['szoforras'].value);
 
     allapot.szint = szintKulcs;
+    allapot.szoforras = forras;
+    window.Tarolo.beallitastMent({ szoforras: forras });
     allapot.feladvany = window.Keresztrejtveny.general({
-      szavak: window.SZOSZEDET,
+      szavak: SZOFORRASOK[forras](),
       darab: szint.darab,
       meret: szint.meret
     });
@@ -206,11 +221,14 @@
   function ujRejtvenyKerdessel() {
     if (!vanBeirtBetu()) { ujRejtveny(); return; }
     var kertSzint = elem['nehezseg'].value;
+    var kertForras = elem['szoforras'].value;
     elem['nehezseg'].value = allapot.szint;
+    elem['szoforras'].value = allapot.szoforras || 'mind';
     window.Megerosit('A mostani rejtvény még nincs kész. Biztosan újat kezdesz? A félbehagyott rácsot nem őrizzük meg.',
       'Új rejtvény').then(function (igen) {
       if (!igen) return;
       elem['nehezseg'].value = kertSzint;
+      elem['szoforras'].value = kertForras;
       ujRejtveny();
     });
   }
@@ -715,6 +733,7 @@
   elem['uj-gomb'].addEventListener('click', ujRejtvenyKerdessel);
   elem['siker-gomb'].addEventListener('click', ujRejtveny);
   elem['nehezseg'].addEventListener('change', ujRejtvenyKerdessel);
+  elem['szoforras'].addEventListener('change', ujRejtvenyKerdessel);
   elem['ellenoriz-gomb'].addEventListener('click', ellenoriz);
   elem['betu-gomb'].addEventListener('click', betutFelfed);
   elem['szo-gomb'].addEventListener('click', szotFelfed);
@@ -738,11 +757,17 @@
     }, 150);
   });
 
+  var sajatSzam = (window.SZOSZEDET_SAJAT || window.SZOSZEDET).length;
+  var gyakoriSzam = (window.SZOSZEDET_GYAKORI || []).length;
   elem['szoszedet-meret'].textContent =
     'A szószedet ' + window.SZOSZEDET.length + ' szót tartalmaz.';
-  var gyakori = (window.SZOSZEDET_GYAKORI || []).length;
-  elem['verzio'].textContent = (window.SZOSZEDET.length - gyakori) + ' saját mentett fordítás + ' +
-    gyakori + ' gyakran használt szó';
+  elem['verzio'].textContent = sajatSzam + ' saját mentett fordítás + ' +
+    gyakoriSzam + ' gyakran használt szó';
+  // Az opciokban is latszodjon, hany szo van az egyes forrasokban.
+  elem['szoforras'].options[0].textContent = 'Mind (' + window.SZOSZEDET.length + ')';
+  elem['szoforras'].options[1].textContent = 'Csak a saját szavaim (' + sajatSzam + ')';
+  elem['szoforras'].options[2].textContent = 'Csak a gyakori szavak (' + gyakoriSzam + ')';
+  elem['szoforras'].value = ervenyesForras(window.Tarolo.beallitasok().szoforras);
 
   // Hatterbe kerules (appvaltas, kepernyozar, bezaras): mentes es oramegallitas.
   document.addEventListener('visibilitychange', function () {

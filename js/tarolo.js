@@ -20,6 +20,7 @@
       utolsoAktivitas: 0,
       regiMegoldva: 0,
       beallitasok: {
+        szoforras: 'mind',   // mind | sajat | gyakori
         emlekeztetoNap: 3,
         ora: 18,
         ertesites: false,    // push-feliratkozas el
