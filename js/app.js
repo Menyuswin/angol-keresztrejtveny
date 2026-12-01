@@ -9,15 +9,16 @@
     profi:   { darab: 34, meret: 25, nev: 'Profi' }
   };
 
-  var TAROLO_KULCS = 'angol-keresztrejtveny-statisztika';
-
   var allapot = {
     feladvany: null,
+    szint: 'kozepes',
     bevitelek: {},      // "sor,oszlop" -> input elem
     aktivSzo: null,
     vizszintesIrany: true,
     segitsegek: 0,
-    kezdes: null,
+    felfedettSzavak: {}, // szo-id -> true, ha segitseggel lett meg
+    elteltMs: 0,         // a mar lezart futasi szakaszok osszege
+    futasKezdete: null,  // az aktualis futasi szakasz kezdete (null = all az ora)
     idozito: null,
     kesz: false
   };
@@ -27,58 +28,156 @@
    'segitseg-szam', 'statisztika', 'nehezseg', 'uj-gomb', 'ellenoriz-gomb',
    'betu-gomb', 'szo-gomb', 'megold-gomb', 'torol-gomb', 'nyomtat-gomb',
    'siker', 'siker-szoveg', 'siker-gomb', 'aktualis-definicio',
-   'aktualis-jeloles', 'aktualis-szoveg', 'szoszedet-meret', 'verzio'
+   'aktualis-jeloles', 'aktualis-szoveg', 'szoszedet-meret', 'verzio',
+   'udvozlo', 'udvozlo-szoveg', 'udvozlo-bezar'
   ].forEach(function (id) {
     elem[id] = document.getElementById(id);
   });
 
   /* ---------- Statisztika ---------- */
 
-  function statisztikatOlvas() {
-    try {
-      return JSON.parse(localStorage.getItem(TAROLO_KULCS)) || { megoldva: 0 };
-    } catch (e) {
-      return { megoldva: 0 };
-    }
-  }
-
-  function statisztikatMent(adat) {
-    try { localStorage.setItem(TAROLO_KULCS, JSON.stringify(adat)); } catch (e) { /* privat mod */ }
-  }
-
   function statisztikatKiir() {
-    elem['statisztika'].textContent = statisztikatOlvas().megoldva;
+    elem['statisztika'].textContent = window.Tarolo.megoldottSzam();
+  }
+
+  /* Aktivitas rogzitese helyben es (ha be van kapcsolva) a szerveren. */
+  var utolsoAktivitasJelzes = 0;
+  function aktivitastJelez(kenyszer) {
+    if (!kenyszer && Date.now() - utolsoAktivitasJelzes < 60 * 1000) return;
+    utolsoAktivitasJelzes = Date.now();
+    var ido = window.Tarolo.aktivitas();
+    window.Emlekezteto.ping(ido, kenyszer);
   }
 
   /* ---------- Ido ---------- */
 
-  function idotIndit() {
-    allapot.kezdes = Date.now();
+  function elteltMasodperc() {
+    var ms = allapot.elteltMs;
+    if (allapot.futasKezdete) ms += Date.now() - allapot.futasKezdete;
+    return Math.floor(ms / 1000);
+  }
+
+  function idoSzoveg(mp) {
+    var perc = String(Math.floor(mp / 60)).padStart(2, '0');
+    var masodperc = String(mp % 60).padStart(2, '0');
+    return perc + ':' + masodperc;
+  }
+
+  function idotIndit(elteltMp) {
+    allapot.elteltMs = (elteltMp || 0) * 1000;
+    allapot.futasKezdete = Date.now();
     if (allapot.idozito) clearInterval(allapot.idozito);
     allapot.idozito = setInterval(idotFrissit, 1000);
     idotFrissit();
   }
 
   function idotFrissit() {
-    if (!allapot.kezdes) return;
-    var mp = Math.floor((Date.now() - allapot.kezdes) / 1000);
-    var perc = String(Math.floor(mp / 60)).padStart(2, '0');
-    var masodperc = String(mp % 60).padStart(2, '0');
-    elem['ido'].textContent = perc + ':' + masodperc;
+    elem['ido'].textContent = idoSzoveg(elteltMasodperc());
   }
 
   function idotMegallit() {
+    if (allapot.futasKezdete) {
+      allapot.elteltMs += Date.now() - allapot.futasKezdete;
+      allapot.futasKezdete = null;
+    }
     if (allapot.idozito) clearInterval(allapot.idozito);
     allapot.idozito = null;
+    idotFrissit();
+  }
+
+  /* Hatterbe kerulve megall az ora (es mentunk), visszaterve folytatodik. */
+  function idotFolytat() {
+    if (allapot.kesz || allapot.futasKezdete || !allapot.feladvany) return;
+    allapot.futasKezdete = Date.now();
+    if (!allapot.idozito) allapot.idozito = setInterval(idotFrissit, 1000);
+  }
+
+  /* ---------- Mentes / folytatas ---------- */
+
+  var mentesIdozito = null;
+
+  function allapototMent() {
+    clearTimeout(mentesIdozito);
+    mentesIdozito = null;
+    if (!allapot.feladvany || allapot.kesz) return;
+    var betuk = {};
+    var felfedett = [];
+    Object.keys(allapot.bevitelek).forEach(function (k) {
+      var inp = allapot.bevitelek[k];
+      if (inp.value) betuk[k] = inp.value;
+      if (inp.parentNode.classList.contains('felfedett')) felfedett.push(k);
+    });
+    window.Tarolo.folyamatbanMent({
+      szint: allapot.szint,
+      feladvany: allapot.feladvany,
+      betuk: betuk,
+      felfedettCellak: felfedett,
+      felfedettSzavak: Object.keys(allapot.felfedettSzavak).map(Number),
+      segitsegek: allapot.segitsegek,
+      eltelt: elteltMasodperc(),
+      mentve: Date.now()
+    });
+  }
+
+  function mentestUtemez() {
+    clearTimeout(mentesIdozito);
+    mentesIdozito = setTimeout(allapototMent, 800);
+  }
+
+  function ervenyesMentes(m) {
+    return m && m.feladvany && Array.isArray(m.feladvany.szavak) && m.feladvany.szavak.length &&
+      Array.isArray(m.feladvany.racs) && SZINTEK[m.szint];
+  }
+
+  function rejtvenytFolytat(m) {
+    allapot.szint = m.szint;
+    elem['nehezseg'].value = m.szint;
+    allapot.feladvany = m.feladvany;
+    allapot.bevitelek = {};
+    allapot.aktivSzo = null;
+    allapot.segitsegek = m.segitsegek || 0;
+    allapot.felfedettSzavak = {};
+    (m.felfedettSzavak || []).forEach(function (id) { allapot.felfedettSzavak[id] = true; });
+    allapot.kesz = false;
+
+    elem['siker'].hidden = true;
+    elem['segitseg-szam'].textContent = allapot.segitsegek;
+
+    racsotKirajzol();
+    Object.keys(m.betuk || {}).forEach(function (k) {
+      var inp = allapot.bevitelek[k];
+      if (inp) inp.value = String(m.betuk[k]).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+    });
+    (m.felfedettCellak || []).forEach(function (k) {
+      var inp = allapot.bevitelek[k];
+      if (inp) inp.parentNode.classList.add('felfedett');
+    });
+    definiciokatKirajzol();
+    haladastFrissit();
+    idotIndit(m.eltelt || 0);
+
+    var elso = allapot.feladvany.szavak.find(function (sz) { return !szoKesz(sz); }) ||
+      allapot.feladvany.szavak[0];
+    szotKivalaszt(elso);
   }
 
   /* ---------- Rejtveny felepitese ---------- */
 
   function kulcs(sor, oszlop) { return sor + ',' + oszlop; }
 
-  function ujRejtveny() {
-    var szint = SZINTEK[elem['nehezseg'].value] || SZINTEK.kozepes;
+  /* Van-e mar beirt betu a futo (befejezetlen) rejtvenyben? */
+  function vanBeirtBetu() {
+    if (!allapot.feladvany || allapot.kesz) return false;
+    return Object.keys(allapot.bevitelek).some(function (k) {
+      return !!allapot.bevitelek[k].value;
+    });
+  }
 
+  function ujRejtveny() {
+    var szintKulcs = SZINTEK[elem['nehezseg'].value] ? elem['nehezseg'].value : 'kozepes';
+    var szint = SZINTEK[szintKulcs];
+
+    allapot.szint = szintKulcs;
     allapot.feladvany = window.Keresztrejtveny.general({
       szavak: window.SZOSZEDET,
       darab: szint.darab,
@@ -87,6 +186,7 @@
     allapot.bevitelek = {};
     allapot.aktivSzo = null;
     allapot.segitsegek = 0;
+    allapot.felfedettSzavak = {};
     allapot.kesz = false;
 
     elem['siker'].hidden = true;
@@ -95,9 +195,21 @@
     racsotKirajzol();
     definiciokatKirajzol();
     haladastFrissit();
-    idotIndit();
+    idotIndit(0);
+    allapototMent();
+    aktivitastJelez();
 
     if (allapot.feladvany.szavak.length) szotKivalaszt(allapot.feladvany.szavak[0]);
+  }
+
+  /* Uj rejtveny kerese: ha a mostaniban mar van munka, elobb rakerdezunk. */
+  function ujRejtvenyKerdessel() {
+    if (vanBeirtBetu() &&
+        !window.confirm('A mostani rejtvény még nincs kész. Biztosan újat kezdesz? (A félbehagyott rácsot nem őrizzük meg.)')) {
+      elem['nehezseg'].value = allapot.szint;
+      return;
+    }
+    ujRejtveny();
   }
 
   function racsotKirajzol() {
@@ -313,6 +425,8 @@
     if (input.value) kovetkezoCella(input, 1);
     haladastFrissit();
     keszEllenorzes();
+    mentestUtemez();
+    aktivitastJelez();
   }
 
   function cellaBillentyu(esemeny) {
@@ -337,6 +451,7 @@
         }
       }
       haladastFrissit();
+      mentestUtemez();
       return;
     }
 
@@ -345,6 +460,7 @@
       input.value = '';
       input.parentNode.classList.remove('hibas', 'felfedett');
       haladastFrissit();
+      mentestUtemez();
       return;
     }
 
@@ -455,16 +571,31 @@
 
     allapot.kesz = true;
     idotMegallit();
-
-    var stat = statisztikatOlvas();
-    stat.megoldva = (stat.megoldva || 0) + 1;
-    statisztikatMent(stat);
+    eredmenytRogzit(false);
     statisztikatKiir();
 
+    var sorozat = window.Tarolo.sorozat();
     elem['siker-szoveg'].textContent =
       f.szavak.length + ' szó megfejtve ' + elem['ido'].textContent + ' alatt, ' +
-      allapot.segitsegek + ' segítséggel.';
+      (allapot.segitsegek ? allapot.segitsegek + ' segítséggel.' : 'segítség nélkül.') +
+      (sorozat > 1 ? ' Sorozat: ' + sorozat + ' nap egymás után.' : '') +
+      ' Az eredményt elmentettük.';
     elem['siker'].hidden = false;
+  }
+
+  /* A kesz (vagy feladott) rejtveny eredmenye es szavankenti kimenete. */
+  function eredmenytRogzit(feladva) {
+    var f = allapot.feladvany;
+    window.Tarolo.eredmenytRogzit({
+      szint: allapot.szint,
+      szoSzam: f.szavak.length,
+      ido: elteltMasodperc(),
+      segitseg: allapot.segitsegek,
+      feladva: feladva
+    }, f.szavak.map(function (sz) {
+      return { szo: sz.szo, felfedve: !!allapot.felfedettSzavak[sz.id] };
+    }));
+    aktivitastJelez(true);
   }
 
   /* ---------- Segito gombok ---------- */
@@ -513,9 +644,11 @@
     input.parentNode.classList.remove('hibas');
     input.parentNode.classList.add('felfedett');
     allapot.segitsegek++;
+    allapot.felfedettSzavak[sz.id] = true;
     elem['segitseg-szam'].textContent = allapot.segitsegek;
     haladastFrissit();
     keszEllenorzes();
+    mentestUtemez();
   }
 
   function szotFelfed() {
@@ -530,24 +663,33 @@
       }
     });
     allapot.segitsegek++;
+    allapot.felfedettSzavak[sz.id] = true;
     elem['segitseg-szam'].textContent = allapot.segitsegek;
     haladastFrissit();
     keszEllenorzes();
+    mentestUtemez();
   }
 
   function mindentFelfed() {
-    if (!window.confirm('Biztosan megmutassuk a teljes megoldást?')) return;
+    if (allapot.kesz) return;
+    if (!window.confirm('Biztosan megmutassuk a teljes megoldást? Az eredmény „feladva” jelöléssel kerül a naplóba.')) return;
+    allapot.feladvany.szavak.forEach(function (sz) {
+      if (!szoKesz(sz)) allapot.felfedettSzavak[sz.id] = true;
+    });
     allapot.feladvany.szavak.forEach(function (sz) {
       szoCellai(sz).forEach(function (p, i) {
         var input = allapot.bevitelek[kulcs(p.sor, p.oszlop)];
-        input.value = sz.szo[i];
-        input.parentNode.classList.remove('hibas');
-        input.parentNode.classList.add('felfedett');
+        if (input.value.toUpperCase() !== sz.szo[i]) {
+          input.value = sz.szo[i];
+          input.parentNode.classList.remove('hibas');
+          input.parentNode.classList.add('felfedett');
+        }
       });
     });
     allapot.kesz = true;   // megoldva-szamlalot ne novelje
     idotMegallit();
     haladastFrissit();
+    eredmenytRogzit(true);
   }
 
   function mindentTorol() {
@@ -557,13 +699,14 @@
       input.parentNode.classList.remove('hibas', 'felfedett');
     });
     haladastFrissit();
+    mentestUtemez();
   }
 
   /* ---------- Indulas ---------- */
 
-  elem['uj-gomb'].addEventListener('click', ujRejtveny);
+  elem['uj-gomb'].addEventListener('click', ujRejtvenyKerdessel);
   elem['siker-gomb'].addEventListener('click', ujRejtveny);
-  elem['nehezseg'].addEventListener('change', ujRejtveny);
+  elem['nehezseg'].addEventListener('change', ujRejtvenyKerdessel);
   elem['ellenoriz-gomb'].addEventListener('click', ellenoriz);
   elem['betu-gomb'].addEventListener('click', betutFelfed);
   elem['szo-gomb'].addEventListener('click', szotFelfed);
@@ -589,6 +732,56 @@
     'A szószedet ' + window.SZOSZEDET.length + ' szót tartalmaz.';
   elem['verzio'].textContent = window.SZOSZEDET.length + ' szó';
 
+  // Hatterbe kerules (appvaltas, kepernyozar, bezaras): mentes es oramegallitas.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      idotMegallit();
+      allapototMent();
+    } else {
+      idotFolytat();
+      window.Emlekezteto.ikonJelvenyTorol();
+      aktivitastJelez();
+    }
+  });
+  window.addEventListener('pagehide', allapototMent);
+
+  /* Udvozlo sav, ha regen jartal itt. */
+  function udvozloSav(utolso) {
+    if (!utolso) return;
+    var napok = Math.floor((Date.now() - utolso) / (24 * 3600 * 1000));
+    if (napok < 2) return;
+    var sorozatSzoveg = window.Tarolo.megoldottSzam()
+      ? ' Eddig ' + window.Tarolo.megoldottSzam() + ' rejtvényt oldottál meg.'
+      : '';
+    elem['udvozlo-szoveg'].textContent =
+      'Üdv újra! ' + napok + ' napja nem gyakoroltál.' + sorozatSzoveg;
+    elem['udvozlo'].hidden = false;
+  }
+  elem['udvozlo-bezar'].addEventListener('click', function () { elem['udvozlo'].hidden = true; });
+
+  // Az eredmenypanel (js/panel.js) ezeket hasznalja.
+  window.App = {
+    statisztikatKiir: statisztikatKiir,
+    idoSzoveg: idoSzoveg,
+    SZINTEK: SZINTEK
+  };
+
+  var elozoAktivitas = window.Tarolo.olvas().utolsoAktivitas;
+  window.Tarolo.tartosTarhely();
+  window.Emlekezteto.ellenoriz();
+  window.Emlekezteto.ikonJelvenyTorol();
   statisztikatKiir();
-  ujRejtveny();
+
+  var mentett = window.Tarolo.folyamatban();
+  if (ervenyesMentes(mentett)) {
+    try {
+      rejtvenytFolytat(mentett);
+    } catch (e) {
+      ujRejtveny();
+    }
+  } else {
+    ujRejtveny();
+  }
+  udvozloSav(elozoAktivitas);
+  aktivitastJelez(true);
 })();

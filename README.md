@@ -55,7 +55,38 @@ Gombok: **Ellenőrzés** (a hibás betűket pirossal jelöli), **Betű felfedés
 nyomtat a meghatározásokkal, papíros kitöltéshez).
 
 Négy nehézségi szint: Könnyű (12 szó), Közepes (18), Nehéz (26), Profi (34).
-A megoldott rejtvények száma a böngésző `localStorage`-ában marad meg.
+
+## Eredmények és mentés
+
+- **Félbehagyott rejtvény:** a rács minden beírás után elmentődik. Az app
+  bezárása vagy újratöltése után ugyanott folytatódik, az óra is (háttérben
+  nem jár).
+- **Eredménynapló:** minden kész rejtvény bekerül a naplóba (szint, idő,
+  segítségek száma). A „Teljes megoldás” „feladva” jelölést kap, és nem
+  számít bele a megoldottakba.
+- **Eredmények panel** (fejléc → *Eredmények*): összesítés, napi sorozat,
+  szintenkénti legjobb és átlagos idő, a legutóbbi 20 rejtvény, valamint az
+  *Ismételd át* lista, vagyis a legtöbbször felfedett szavak magyar
+  jelentéssel.
+- **Biztonsági mentés:** *Mentés fájlba* (iPaden a megosztás-lapra kerül:
+  Fájlok, AirDrop, e-mail) és *Visszatöltés fájlból*. Ez összefésül, így
+  duplikátum nem keletkezik. Az adatok csak az adott eszközön, a böngészőben
+  vannak.
+
+## Emlékeztető
+
+Az *Eredmények* panelen beállítható, hány nap kihagyás után és hány órakor
+szóljon az app.
+
+- **Push-értesítés:** akkor is megjelenik, ha az app zárva van. iPaden csak a
+  kezdőképernyőre telepített appból működik (iPadOS 16.4 vagy újabb). Az
+  ellenőrzést és a küldést egy kis Cloudflare Worker végzi (`worker/`, lásd
+  a [worker/README.md](worker/README.md) fájlt). Ez csak egy véletlen
+  azonosítót, a push-címet, a beállításokat és az utolsó játék idejét tárolja.
+- **Naptár-emlékeztető (.ics):** ismétlődő esemény riasztással a Naptár
+  appba, szerver nélkül. Ez nem figyeli, hogy közben játszottál-e.
+- **Üdvözlősáv:** ha legalább 2 napja nem nyitottad meg, az app jelzi
+  induláskor.
 
 ## Felépítés
 
@@ -65,9 +96,13 @@ css/style.css      megjelenés (világos/sötét mód, nyomtatási nézet)
 js/data.js         a szószedet: 1274 [ANGOL, magyar] pár
 js/crossword.js    a rácsgeneráló motor
 js/app.js          a játéklogika és a felhasználói felület
+js/tarolo.js       eredmények, félbehagyott rejtvény, beállítások (localStorage)
+js/emlekezteto.js  push-feliratkozás és naptár-emlékeztető
+js/panel.js        az Eredmények panel
 serve.sh           helyi kiszolgáló
 manifest.json      PWA-metaadatok (név, ikonok, színek)
-sw.js              service worker: offline gyorsítótár
+sw.js              service worker: offline gyorsítótár, push fogadása
+worker/            Cloudflare Worker: emlékeztető push-értesítések
 icons/             app-ikonok (kezdőképernyő, PWA manifest)
 ```
 

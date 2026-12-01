@@ -34,9 +34,15 @@
         <option value="profi">Profi – 34 szó</option>
       </select>
     </label>
+    <button id="eredmeny-gomb" class="gomb" type="button">Eredmények</button>
     <button id="uj-gomb" class="gomb gomb-elsodleges" type="button">Új rejtvény</button>
   </div>
 </header>
+
+<div id="udvozlo" class="udvozlo" role="status" hidden>
+  <span id="udvozlo-szoveg"></span>
+  <button id="udvozlo-bezar" class="udvozlo-bezar" type="button" aria-label="Bezárás">×</button>
+</div>
 
 <div class="allapotsor">
   <div class="allapot-elem"><span class="allapot-cimke">Idő</span><strong id="ido">00:00</strong></div>
@@ -91,13 +97,100 @@
   </div>
 </div>
 
+<dialog id="panel" class="panel" aria-labelledby="panel-cim">
+  <div class="panel-fej">
+    <h2 id="panel-cim">Eredmények</h2>
+    <button id="panel-bezar" class="panel-bezar" type="button" aria-label="Bezárás">×</button>
+  </div>
+
+  <div class="panel-tartalom">
+    <div class="csempek">
+      <div class="csempe"><span class="csempe-cimke">Megoldva</span><strong id="p-megoldva">0</strong></div>
+      <div class="csempe"><span class="csempe-cimke">Sorozat</span><strong id="p-sorozat">0 nap</strong></div>
+      <div class="csempe"><span class="csempe-cimke">Segítség nélkül</span><strong id="p-segitseg-nelkul">0</strong></div>
+      <div class="csempe"><span class="csempe-cimke">Utoljára</span><strong id="p-utoljara">–</strong></div>
+    </div>
+
+    <section class="panel-szakasz">
+      <h3>Szintenként</h3>
+      <div class="tabla-burok">
+        <table class="adattabla">
+          <thead><tr><th>Szint</th><th class="szam">Megoldva</th><th class="szam">Legjobb idő</th><th class="szam">Átlag</th><th class="szam">Segítség nélkül</th></tr></thead>
+          <tbody id="p-szintek"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel-szakasz">
+      <h3>Legutóbbi rejtvények</h3>
+      <div class="tabla-burok">
+        <table class="adattabla">
+          <thead><tr><th>Mikor</th><th>Szint</th><th class="szam">Idő</th><th class="szam">Segítség</th><th>Eredmény</th></tr></thead>
+          <tbody id="p-naplo"></tbody>
+        </table>
+      </div>
+      <p id="p-naplo-ures" class="ures-szoveg" hidden>Még nincs mentett eredmény. Az első kész rejtvény után itt jelenik meg.</p>
+    </section>
+
+    <section class="panel-szakasz">
+      <h3>Ismételd át</h3>
+      <p class="panel-magyarazat">Azok a szavak, amelyeket a legtöbbször kellett felfedni.</p>
+      <ul id="p-nehez" class="nehez-lista"></ul>
+      <p id="p-nehez-ures" class="ures-szoveg" hidden>Még nincs ilyen szó. Szép munka!</p>
+    </section>
+
+    <section class="panel-szakasz">
+      <h3>Emlékeztető</h3>
+      <p class="panel-magyarazat">Jelzést kapsz, ha ennyi ideje nem gyakoroltál.</p>
+      <div class="beallitas-sor">
+        <label class="mezo">
+          <span>Ennyi nap után</span>
+          <select id="p-napok">
+            <option value="1">1 nap</option>
+            <option value="2">2 nap</option>
+            <option value="3">3 nap</option>
+            <option value="5">5 nap</option>
+            <option value="7">1 hét</option>
+            <option value="14">2 hét</option>
+          </select>
+        </label>
+        <label class="mezo">
+          <span>Ekkor</span>
+          <select id="p-ora"></select>
+        </label>
+      </div>
+      <p id="p-ertesites-allapot" class="ertesites-allapot"></p>
+      <div class="gombsor gombsor-bal">
+        <button id="p-ertesites-gomb" class="gomb gomb-elsodleges" type="button">Értesítések bekapcsolása</button>
+        <button id="p-proba-gomb" class="gomb" type="button" hidden>Próba-értesítés</button>
+        <button id="p-naptar-gomb" class="gomb" type="button">Naptár-emlékeztető (.ics)</button>
+      </div>
+    </section>
+
+    <section class="panel-szakasz">
+      <h3>Biztonsági mentés</h3>
+      <p class="panel-magyarazat">Az eredmények ezen az eszközön, a böngészőben vannak. Mentsd le őket fájlba, és másik eszközön töltsd vissza.</p>
+      <div class="gombsor gombsor-bal">
+        <button id="p-export-gomb" class="gomb" type="button">Mentés fájlba</button>
+        <button id="p-import-gomb" class="gomb" type="button">Visszatöltés fájlból</button>
+        <button id="p-torles-gomb" class="gomb gomb-halvany" type="button">Eredmények törlése</button>
+        <input id="p-import-fajl" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="p-mentes-uzenet" class="ertesites-allapot" role="status"></p>
+    </section>
+  </div>
+</dialog>
+
 <footer class="lablec">
   A szavak a saját mentett fordításaidból származnak · <span id="verzio"></span>
 </footer>
 
 <script src="js/data.js"></script>
 <script src="js/crossword.js"></script>
+<script src="js/tarolo.js"></script>
+<script src="js/emlekezteto.js"></script>
 <script src="js/app.js"></script>
+<script src="js/panel.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

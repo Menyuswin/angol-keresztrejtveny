@@ -1,0 +1,16 @@
+name = "keresztrejtveny-emlekezteto"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "e3f7324329f448519594727bc774b014"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[vars]
+VAPID_PUBLIC_KEY = "BE-xDS71f_1nh9ypLvMOsN01Cqb30fqb1MygQf0zUvSfaZSuvP7E0ZfEfj6jJrjLJ7D_fLaDMG9Z0lZYdL_13So"
+VAPID_SUBJECT = "https://menyuswin.github.io/angol-keresztrejtveny/"

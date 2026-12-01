@@ -4,3 +4,8 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+
+# Cloudflare Worker helyi fájljai
+worker/.wrangler/
+worker/node_modules/
+worker/.dev.vars
