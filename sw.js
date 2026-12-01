@@ -1,7 +1,7 @@
 // Egyszerű cache-first service worker + push-értesítések fogadása: az app teljesen statikus (nincs fetch
 // a futása során), így az összes fájlt egyszer letöltjük, utána internet
 // nélkül is működik. Frissítéskor a CACHE_NAME verziót kell emelni.
-const CACHE_NAME = "keresztrejtveny-v3";
+const CACHE_NAME = "keresztrejtveny-v4";
 const ASSETS = [
   "./",
   "index.html",

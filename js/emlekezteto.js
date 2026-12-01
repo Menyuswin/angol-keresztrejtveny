@@ -33,7 +33,7 @@
     }
     if (!('PushManager' in window) || !('Notification' in window)) {
       if (iOS() && !telepitve()) {
-        return { tamogatott: false, ok: 'iPaden az értesítés csak a kezdőképernyőre telepített appból működik (Megosztás → Kezdőképernyőhöz adás), iPadOS 16.4 vagy újabb kell hozzá.' };
+        return { tamogatott: false, telepitendo: true, ok: '' };
       }
       return { tamogatott: false, ok: 'Ez a böngésző nem támogatja a push-értesítéseket.' };
     }

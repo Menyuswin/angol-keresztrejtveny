@@ -112,6 +112,10 @@
     var proba = $('p-proba-gomb');
     var szoveg = $('p-ertesites-allapot');
 
+    // iPad/iPhone Safariban nincs push: a halott gomb helyett utmutato.
+    $('p-telepites-tipp').hidden = !a.telepitendo || !!beall.ertesites;
+    if (!window.ARTIFACT_MOD) gomb.hidden = !!a.telepitendo && !beall.ertesites;
+
     if (beall.ertesites) {
       gomb.textContent = 'Értesítések kikapcsolása';
       gomb.classList.remove('gomb-elsodleges');
@@ -125,8 +129,9 @@
       gomb.disabled = !a.tamogatott || !!a.tiltva;
       proba.hidden = true;
       szoveg.textContent = uzenet || a.ok ||
-        'Kikapcsolva. Bekapcsolás után az app akkor is szól, ha be van zárva.';
+        (a.telepitendo ? '' : 'Kikapcsolva. Bekapcsolás után az app akkor is szól, ha be van zárva.');
     }
+    szoveg.hidden = !szoveg.textContent;
   }
 
   function napSzoveg(n) {

@@ -459,6 +459,17 @@ kbd {
   .panel-tartalom { padding: 16px; }
 }
 
+.telepites-tipp {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--kiemeles-halvany);
+  font-size: .9rem;
+}
+.telepites-tipp p { margin: 6px 0; }
+.telepites-tipp ol { margin: 6px 0; padding-left: 1.3em; }
+.telepites-tipp li { margin: 3px 0; }
+
 /* ---- Megerosito ablak ---- */
 .megerosites {
   width: min(420px, calc(100vw - 32px));
