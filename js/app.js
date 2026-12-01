@@ -204,12 +204,15 @@
 
   /* Uj rejtveny kerese: ha a mostaniban mar van munka, elobb rakerdezunk. */
   function ujRejtvenyKerdessel() {
-    if (vanBeirtBetu() &&
-        !window.confirm('A mostani rejtvény még nincs kész. Biztosan újat kezdesz? (A félbehagyott rácsot nem őrizzük meg.)')) {
-      elem['nehezseg'].value = allapot.szint;
-      return;
-    }
-    ujRejtveny();
+    if (!vanBeirtBetu()) { ujRejtveny(); return; }
+    var kertSzint = elem['nehezseg'].value;
+    elem['nehezseg'].value = allapot.szint;
+    window.Megerosit('A mostani rejtvény még nincs kész. Biztosan újat kezdesz? A félbehagyott rácsot nem őrizzük meg.',
+      'Új rejtvény').then(function (igen) {
+      if (!igen) return;
+      elem['nehezseg'].value = kertSzint;
+      ujRejtveny();
+    });
   }
 
   function racsotKirajzol() {
@@ -672,7 +675,12 @@
 
   function mindentFelfed() {
     if (allapot.kesz) return;
-    if (!window.confirm('Biztosan megmutassuk a teljes megoldást? Az eredmény „feladva” jelöléssel kerül a naplóba.')) return;
+    window.Megerosit('Megmutassuk a teljes megoldást? Az eredmény „feladva” jelöléssel kerül a naplóba.',
+      'Megoldás mutatása').then(function (igen) { if (igen) megoldastMutat(); });
+  }
+
+  function megoldastMutat() {
+    if (allapot.kesz) return;
     allapot.feladvany.szavak.forEach(function (sz) {
       if (!szoKesz(sz)) allapot.felfedettSzavak[sz.id] = true;
     });
@@ -713,6 +721,8 @@
   elem['megold-gomb'].addEventListener('click', mindentFelfed);
   elem['torol-gomb'].addEventListener('click', mindentTorol);
   elem['nyomtat-gomb'].addEventListener('click', function () { window.print(); });
+  // Az artifact-nezet nem tud nyomtatni, ott a gomb sem latszik.
+  if (window.ARTIFACT_MOD) elem['nyomtat-gomb'].hidden = true;
 
   // Atmeretezeskor csak a cellameretet igazitjuk, a feladvany marad.
   var atmeretezesIdozito = null;

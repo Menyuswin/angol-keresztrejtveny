@@ -14,6 +14,8 @@
   --siker: #1f7a4d;
   --arnyek: 0 1px 3px rgba(0,0,0,.09), 0 8px 24px rgba(0,0,0,.06);
   --radius: 10px;
+  --ures-cella: #e9e5db;
+  --elsodleges-szoveg: #fff;
 }
 
 * { box-sizing: border-box; }
@@ -101,7 +103,7 @@ select {
 .gomb-elsodleges {
   background: var(--kiemeles);
   border-color: var(--kiemeles);
-  color: #fff;
+  color: var(--elsodleges-szoveg);
   font-weight: 600;
 }
 .gomb-elsodleges:hover { filter: brightness(1.08); }
@@ -173,7 +175,7 @@ table.racs td {
   padding: 0;
   border: 1px solid var(--keret);
   position: relative;
-  background: #e9e5db;
+  background: var(--ures-cella);
 }
 
 /* Figyelem: ezeknek legalabb olyan specifikusnak kell lenniuk, mint a
@@ -457,6 +459,21 @@ kbd {
   .panel-tartalom { padding: 16px; }
 }
 
+/* ---- Megerosito ablak ---- */
+.megerosites {
+  width: min(420px, calc(100vw - 32px));
+  border: 0;
+  border-radius: 16px;
+  padding: 22px 24px 18px;
+  background: var(--lap);
+  color: var(--szoveg);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.megerosites::backdrop { background: rgba(20,22,26,.55); }
+.megerosites-szoveg { margin: 0 0 18px; line-height: 1.5; }
+.megerosites-gombok { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+a.gomb { text-decoration: none; display: inline-flex; align-items: center; }
+
 /* ---- Keskeny kepernyo ---- */
 @media (max-width: 900px) {
   .tartalom { grid-template-columns: 1fr; }
@@ -465,8 +482,10 @@ kbd {
 }
 
 /* ---- Sotet mod ---- */
+/* A rendszer-beallitast koveti, de egy kifejezett valasztas (data-theme,
+ * pl. az artifact-nezo kapcsoloja) mindket iranyban felulirja. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --hatter: #14161a;
     --lap: #1e2126;
     --szoveg: #e9eaec;
@@ -480,9 +499,28 @@ kbd {
     --hiba: #ef6b5c;
     --siker: #56c98a;
     --arnyek: 0 1px 3px rgba(0,0,0,.4);
+    --ures-cella: #2a2d33;
+    --elsodleges-szoveg: #10241e;
+    color-scheme: dark;
   }
-  table.racs td { background: #2a2d33; }
-  .gomb-elsodleges { color: #10241e; }
+}
+:root[data-theme="dark"] {
+  --hatter: #14161a;
+  --lap: #1e2126;
+  --szoveg: #e9eaec;
+  --halvany-szoveg: #9aa1ab;
+  --keret: #343841;
+  --eros-keret: #6f7681;
+  --kiemeles: #4ec2a0;
+  --kiemeles-halvany: #1b3b33;
+  --aktiv-szo: #3b3520;
+  --aktiv-cella: #6d5c1e;
+  --hiba: #ef6b5c;
+  --siker: #56c98a;
+  --arnyek: 0 1px 3px rgba(0,0,0,.4);
+  --ures-cella: #2a2d33;
+  --elsodleges-szoveg: #10241e;
+  color-scheme: dark;
 }
 
 /* ---- Nyomtatas ---- */

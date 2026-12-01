@@ -25,6 +25,9 @@
 
   /* Allapot a felulethez: tamogatott-e, es ha nem, miert. */
   function allapot() {
+    if (window.ARTIFACT_MOD) {
+      return { tamogatott: false, ok: 'Ebből a nézetből nem jöhet push-értesítés: az artifact nem futtathat háttérszolgáltatást, ez az emlékeztető alapja.' };
+    }
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') {
       return { tamogatott: false, ok: 'Az értesítéshez az appot http(s) címről kell megnyitni.' };
     }

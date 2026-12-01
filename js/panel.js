@@ -207,6 +207,7 @@
   $('p-export-gomb').addEventListener('click', function () {
     var szoveg = Tarolo.exportSzoveg();
     var nev = 'keresztrejtveny-eredmenyek-' + new Date().toISOString().slice(0, 10) + '.json';
+    if (window.ARTIFACT_MOD) { artifactMentes(nev, szoveg); return; }
     var fajl;
     try { fajl = new File([szoveg], nev, { type: 'application/json' }); } catch (e) { fajl = null; }
 
@@ -228,6 +229,26 @@
     $('p-mentes-uzenet').textContent = 'Letöltve: ' + nev;
   });
 
+  var MENTES_HIBAK = {
+    declined: 'A mentést megszakítottad.',
+    rate_limited: 'Már nyitva van egy mentési ablak. Próbáld újra egy kicsit később.',
+    host_unavailable: 'Ebben az appban nem lehet fájlt menteni. Nyisd meg az oldalt böngészőben vagy számítógépen.'
+  };
+
+  function artifactMentes(nev, szoveg) {
+    var uzenet = $('p-mentes-uzenet');
+    var cl = window.claude;
+    var igeret = cl && cl.use ? cl.use('downloads') : Promise.resolve(null);
+    igeret.then(function (letoltes) {
+      if (!letoltes) { uzenet.textContent = 'Itt nem érhető el a fájlmentés.'; return; }
+      return letoltes.save({ filename: nev, data: szoveg }).then(function () {
+        uzenet.textContent = 'Elmentve: ' + nev;
+      });
+    }).catch(function (h) {
+      uzenet.textContent = MENTES_HIBAK[h && h.code] || 'A mentés nem sikerült.';
+    });
+  }
+
   $('p-import-gomb').addEventListener('click', function () { $('p-import-fajl').click(); });
   $('p-import-fajl').addEventListener('change', function () {
     var fajl = this.files && this.files[0];
@@ -246,10 +267,35 @@
   });
 
   $('p-torles-gomb').addEventListener('click', function () {
-    if (!window.confirm('Biztosan törlöd az összes mentett eredményt és szóstatisztikát? Ezt nem lehet visszavonni. (Előtte érdemes fájlba menteni.)')) return;
-    Tarolo.mindentTorol();
-    osszesitesKirajzol();
-    App.statisztikatKiir();
-    $('p-mentes-uzenet').textContent = 'Az eredményeket töröltük.';
+    window.Megerosit('Biztosan törlöd az összes mentett eredményt és szóstatisztikát? Ezt nem lehet visszavonni, előtte érdemes fájlba menteni.',
+      'Törlés').then(function (igen) {
+      if (!igen) return;
+      Tarolo.mindentTorol();
+      osszesitesKirajzol();
+      App.statisztikatKiir();
+      $('p-mentes-uzenet').textContent = 'Az eredményeket töröltük.';
+    });
   });
+
+  /* ---------- Artifact-nezet ---------- */
+  // Ott nem fut service worker (nincs push), a fajlmentes a platform
+  // mento-funkciojan megy, a naptarfajlt pedig a Worker cimerol nyitjuk meg.
+  if (window.ARTIFACT_MOD) {
+    $('p-ertesites-gomb').hidden = true;
+    $('p-proba-gomb').hidden = true;
+    $('p-naptar-gomb').hidden = true;
+    $('p-artifact-tipp').hidden = false;
+    var link = $('p-naptar-link');
+    link.hidden = false;
+    var linkFrissit = function () {
+      var b = Tarolo.beallitasok();
+      var tz = 'Europe/Budapest';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { /* */ }
+      link.href = Emlekezteto.WORKER_URL + '/naptar.ics?napok=' + b.emlekeztetoNap +
+        '&ora=' + b.ora + '&tz=' + encodeURIComponent(tz);
+    };
+    linkFrissit();
+    $('p-napok').addEventListener('change', linkFrissit);
+    $('p-ora').addEventListener('change', linkFrissit);
+  }
 })();
