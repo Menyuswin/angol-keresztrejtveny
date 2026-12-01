@@ -470,6 +470,108 @@ kbd {
 .telepites-tipp ol { margin: 6px 0; padding-left: 1.3em; }
 .telepites-tipp li { margin: 3px 0; }
 
+/* ---- Siker / megoldas ablak: szolista ---- */
+.siker-doboz {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  width: min(560px, 100%);
+  max-width: none;
+  text-align: left;
+}
+.siker-doboz h2, .siker-doboz > p { text-align: center; }
+.siker-alcim {
+  margin: 4px 0 6px;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--halvany-szoveg);
+}
+.siker-szavak { list-style: none; margin: 0 0 12px; padding: 0; }
+.siker-szavak li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--keret);
+  font-size: .92rem;
+}
+.siker-magyar { flex: 1; min-width: 0; color: var(--halvany-szoveg); }
+.kiejtes-gomb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--keret);
+  background: var(--lap);
+  color: var(--kiemeles);
+  cursor: pointer;
+}
+.kiejtes-gomb:hover, .kiejtes-gomb:focus-visible { border-color: var(--kiemeles); }
+.szo-cimke {
+  flex: none;
+  font-size: .72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.szo-cimke-felfedve { background: var(--aktiv-szo); color: var(--szoveg); }
+.szo-cimke-jo { background: var(--kiemeles-halvany); color: var(--kiemeles); }
+.siker-uzenet { font-size: .88rem; color: var(--halvany-szoveg); white-space: pre-line; margin: 0 0 10px; }
+.siker-uzenet:empty { display: none; }
+.siker-gombok { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* ---- Mod-jelzes, ismetles ---- */
+.allapot-mod { border-color: var(--kiemeles); }
+.allapot-mod strong { color: var(--kiemeles); }
+.def-ismetles {
+  margin-left: 6px;
+  font-size: .7rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--kiemeles-halvany);
+  color: var(--kiemeles);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ismetles-osszegzes { margin: 0 0 8px; font-weight: 600; font-size: .9rem; }
+.ismetles-osszegzes:empty { display: none; }
+.nehez-db { color: var(--halvany-szoveg); letter-spacing: .02em; }
+.nehez-db.esedekes { color: var(--hiba); }
+select:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---- Sajat szo felvetele ---- */
+.uj-szo-urlap { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.mezo-szeles { flex: 1 1 220px; }
+.uj-szo-urlap input {
+  font: inherit;
+  font-size: .95rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--szoveg);
+  padding: 8px 10px;
+  border: 1px solid var(--keret);
+  border-radius: var(--radius);
+  background: var(--lap);
+  width: 100%;
+  min-width: 0;
+}
+.uj-szo-urlap input:focus { outline: 2px solid var(--kiemeles); outline-offset: 1px; }
+.sajat-lista { list-style: none; margin: 0; padding: 0; }
+.sajat-lista li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--keret);
+  font-size: .9rem;
+}
+.sajat-lista li span { flex: 1; min-width: 0; color: var(--halvany-szoveg); }
+.gomb-kicsi { padding: 4px 10px; font-size: .8rem; }
+
 /* ---- Megerosito ablak ---- */
 .megerosites {
   width: min(420px, calc(100vw - 32px));

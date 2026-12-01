@@ -11,16 +11,25 @@
   var MAX_EREDMENY = 1000;
   var NAP = 24 * 3600 * 1000;
 
+  /* Ismetlesi rendszer (Leitner-dobozok): egy szo akkor kerul ismetlesre,
+   * ha felfedted. Minden segitseg nelkuli megfejtes egy dobozzal feljebb
+   * viszi, egy ujabb felfedes visszadobja az elejere. Az egyes dobozok
+   * ennyi nap utan esedekesek ujra; a MEGTANULT dobozba ert szo kikerul. */
+  var DOBOZ_NAPOK = [0, 1, 3, 7];
+  var MEGTANULT = DOBOZ_NAPOK.length;
+
   function alapAdat() {
     return {
       verzio: 2,
       eredmenyek: [],        // { id, datum, szint, szoSzam, ido, segitseg, feladva }
-      szavak: {},            // ANGOL -> { megfejtve, felfedve, utoljara }
+      szavak: {},            // ANGOL -> { megfejtve, felfedve, utoljara, doboz }
+      sajatSzavak: [],       // az appban felvett szavak: [ANGOL, magyar]
       folyamatban: null,     // a felbehagyott rejtveny teljes allapota
       utolsoAktivitas: 0,
       regiMegoldva: 0,
       beallitasok: {
         szoforras: 'mind',   // mind | sajat | gyakori
+        mod: 'veletlen',     // veletlen | gyakorlo | napi
         emlekeztetoNap: 3,
         ora: 18,
         ertesites: false,    // push-feliratkozas el
@@ -38,6 +47,7 @@
     a.beallitasok = Object.assign(alapAdat().beallitasok, betoltott.beallitasok || {});
     if (!Array.isArray(a.eredmenyek)) a.eredmenyek = [];
     if (!a.szavak || typeof a.szavak !== 'object') a.szavak = {};
+    if (!Array.isArray(a.sajatSzavak)) a.sajatSzavak = [];
     return a;
   }
 
@@ -92,14 +102,23 @@
       szoSzam: e.szoSzam,
       ido: e.ido,
       segitseg: e.segitseg,
-      feladva: !!e.feladva
+      feladva: !!e.feladva,
+      mod: e.mod || 'veletlen',
+      napiDatum: e.napiDatum || undefined
     });
     if (adat.eredmenyek.length > MAX_EREDMENY) {
       adat.eredmenyek = adat.eredmenyek.slice(-MAX_EREDMENY);
     }
     (szoEredmenyek || []).forEach(function (sz) {
       var s = adat.szavak[sz.szo] || { megfejtve: 0, felfedve: 0 };
-      if (sz.felfedve) s.felfedve++; else s.megfejtve++;
+      var doboz = dobozja(s);
+      if (sz.felfedve) {
+        s.felfedve++;
+        s.doboz = 0;
+      } else {
+        s.megfejtve++;
+        if (doboz != null && doboz < MEGTANULT) s.doboz = doboz + 1;
+      }
       s.utoljara = most;
       adat.szavak[sz.szo] = s;
     });
@@ -151,16 +170,74 @@
     return o;
   }
 
-  /* A legtobbszor felfedett szavak: ezeket erdemes atismetelni. */
-  function nehezSzavak(db) {
+  /* ---------- Ismetles ---------- */
+
+  /* A szo doboza; null, ha nincs ismetlesben (soha nem fedted fel). */
+  function dobozja(s) {
+    if (!s) return null;
+    if (typeof s.doboz === 'number') return s.doboz;
+    return s.felfedve > 0 ? 0 : null;   // regi adat: a felfedett szavak az elejerol indulnak
+  }
+
+  /* Az ismetlesben levo szavak, a legkorabban esedekessel kezdve. */
+  function ismetlendoSzavak(most) {
+    most = most || Date.now();
     var szavak = olvas().szavak;
-    return Object.keys(szavak)
-      .filter(function (k) { return szavak[k].felfedve > 0; })
-      .map(function (k) { return { szo: k, felfedve: szavak[k].felfedve, megfejtve: szavak[k].megfejtve }; })
-      .sort(function (a, b) {
-        return (b.felfedve - a.felfedve) || (a.megfejtve - b.megfejtve) || a.szo.localeCompare(b.szo);
-      })
-      .slice(0, db || 12);
+    return Object.keys(szavak).map(function (k) {
+      var s = szavak[k];
+      var d = dobozja(s);
+      if (d == null || d >= MEGTANULT) return null;
+      var esedekes = (s.utoljara || 0) + DOBOZ_NAPOK[d] * NAP;
+      return { szo: k, doboz: d, esedekes: esedekes, most: esedekes <= most,
+               felfedve: s.felfedve, megfejtve: s.megfejtve };
+    }).filter(Boolean).sort(function (a, b) {
+      return (a.esedekes - b.esedekes) || (a.doboz - b.doboz) || a.szo.localeCompare(b.szo);
+    });
+  }
+
+  function esedekesSzavak(most) {
+    return ismetlendoSzavak(most).filter(function (x) { return x.most; });
+  }
+
+  function megtanultSzam() {
+    var szavak = olvas().szavak;
+    return Object.keys(szavak).filter(function (k) { return dobozja(szavak[k]) === MEGTANULT; }).length;
+  }
+
+  /* Az emlekezteto-szervernek: hany szo lesz esedekes az alap utani
+   * 0., 1., ... 30. napon (halmozva). */
+  function ismetlesGorbe(alap) {
+    var lista = ismetlendoSzavak(alap);
+    var gorbe = [];
+    for (var i = 0; i <= 30; i++) {
+      var hatar = alap + i * NAP;
+      gorbe.push(lista.filter(function (x) { return x.esedekes <= hatar; }).length);
+    }
+    return gorbe;
+  }
+
+  /* A mai napi rejtveny eredmenye az adott szinten, ha mar megvan. */
+  function napiEredmeny(datum, szint) {
+    var e = olvas().eredmenyek.filter(function (x) {
+      return x.mod === 'napi' && x.napiDatum === datum && x.szint === szint && !x.feladva;
+    });
+    return e.length ? e[0] : null;
+  }
+
+  /* ---------- Sajat szavak ---------- */
+
+  function sajatSzavak() { return olvas().sajatSzavak.slice(); }
+
+  function sajatSzotHozzaad(angol, magyar) {
+    var adat = olvas();
+    adat.sajatSzavak.push([angol, magyar]);
+    ment(adat);
+  }
+
+  function sajatSzotTorol(angol) {
+    var adat = olvas();
+    adat.sajatSzavak = adat.sajatSzavak.filter(function (p) { return p[0] !== angol; });
+    ment(adat);
   }
 
   /* ---------- Felbehagyott rejtveny ---------- */
@@ -218,7 +295,9 @@
       adat.eredmenyek.push({
         id: e.id, datum: e.datum, szint: String(e.szint || ''),
         szoSzam: Number(e.szoSzam) || 0, ido: e.ido,
-        segitseg: Number(e.segitseg) || 0, feladva: !!e.feladva
+        segitseg: Number(e.segitseg) || 0, feladva: !!e.feladva,
+        mod: ['veletlen', 'gyakorlo', 'napi'].indexOf(e.mod) >= 0 ? e.mod : 'veletlen',
+        napiDatum: /^\d{4}-\d{2}-\d{2}$/.test(e.napiDatum || '') ? e.napiDatum : undefined
       });
       meglevo[e.id] = true;
       uj++;
@@ -230,10 +309,21 @@
       var b = be.szavak[k];
       if (!/^[A-Z]{1,20}$/.test(k) || !b) return;
       var s = adat.szavak[k] || { megfejtve: 0, felfedve: 0 };
+      // Az ismetlesi doboz a frissebb adatbol jon.
+      if ((Number(b.utoljara) || 0) > (s.utoljara || 0) && typeof b.doboz === 'number' &&
+          b.doboz >= 0 && b.doboz <= MEGTANULT) s.doboz = Math.floor(b.doboz);
       s.megfejtve = Math.max(s.megfejtve, Number(b.megfejtve) || 0);
       s.felfedve = Math.max(s.felfedve, Number(b.felfedve) || 0);
       s.utoljara = Math.max(s.utoljara || 0, Number(b.utoljara) || 0);
       adat.szavak[k] = s;
+    });
+    var meglevoSajat = {};
+    adat.sajatSzavak.forEach(function (p) { meglevoSajat[p[0]] = true; });
+    (Array.isArray(be.sajatSzavak) ? be.sajatSzavak : []).forEach(function (p) {
+      if (!Array.isArray(p) || !/^[A-Z]{3,14}$/.test(p[0]) || typeof p[1] !== 'string') return;
+      if (meglevoSajat[p[0]]) return;
+      adat.sajatSzavak.push([p[0], p[1].slice(0, 80)]);
+      meglevoSajat[p[0]] = true;
     });
     adat.regiMegoldva = Math.max(adat.regiMegoldva || 0, Number(be.regiMegoldva) || 0);
     adat.utolsoAktivitas = Math.max(adat.utolsoAktivitas || 0, Number(be.utolsoAktivitas) || 0);
@@ -243,8 +333,10 @@
 
   function mindentTorol() {
     var beall = olvas().beallitasok;
+    var sajat = olvas().sajatSzavak;
     gyorsitotar = alapAdat();
     gyorsitotar.beallitasok = beall;   // az ertesites-feliratkozas maradjon meg
+    gyorsitotar.sajatSzavak = sajat;   // a felvett szavak nem eredmenyek
     ment(gyorsitotar);
   }
 
@@ -256,7 +348,15 @@
     megoldottSzam: megoldottSzam,
     sorozat: sorozat,
     szintOsszesites: szintOsszesites,
-    nehezSzavak: nehezSzavak,
+    ismetlendoSzavak: ismetlendoSzavak,
+    esedekesSzavak: esedekesSzavak,
+    megtanultSzam: megtanultSzam,
+    ismetlesGorbe: ismetlesGorbe,
+    napiEredmeny: napiEredmeny,
+    sajatSzavak: sajatSzavak,
+    sajatSzotHozzaad: sajatSzotHozzaad,
+    sajatSzotTorol: sajatSzotTorol,
+    DOBOZ_SZAM: MEGTANULT,
     folyamatbanMent: folyamatbanMent,
     folyamatban: folyamatban,
     aktivitas: aktivitas,

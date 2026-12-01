@@ -10,8 +10,6 @@
   var $ = function (id) { return document.getElementById(id); };
   var panel = $('panel');
 
-  var MAGYAR = {};
-  window.SZOSZEDET.forEach(function (p) { if (!MAGYAR[p[0]]) MAGYAR[p[0]] = p[1]; });
 
   function szintNev(k) { return (App.SZINTEK[k] && App.SZINTEK[k].nev) || k; }
 
@@ -84,23 +82,104 @@
     // Atismetlendo szavak
     var lista = $('p-nehez');
     lista.innerHTML = '';
-    var nehez = Tarolo.nehezSzavak(12);
-    nehez.forEach(function (sz) {
+    // Csak a szokeszletben (meg) szereplo szavak, pl. egy torolt sajat szo nem.
+    var ismetlendo = Tarolo.ismetlendoSzavak().filter(function (x) { return App.magyarJelentes(x.szo); });
+    var esedekes = ismetlendo.filter(function (x) { return x.most; }).length;
+    var megtanult = Tarolo.megtanultSzam();
+    $('p-ismetles-osszegzes').textContent = ismetlendo.length || megtanult
+      ? esedekes + ' szó esedékes most · ' + (ismetlendo.length - esedekes) + ' később · ' +
+        megtanult + ' megtanulva'
+      : '';
+    ismetlendo.slice(0, 16).forEach(function (sz) {
       var li = document.createElement('li');
       var angol = document.createElement('strong');
       angol.textContent = sz.szo.toLowerCase();
       var magyar = document.createElement('span');
-      magyar.textContent = MAGYAR[sz.szo] || '';
-      var db = document.createElement('span');
-      db.className = 'nehez-db';
-      db.textContent = sz.felfedve + '× felfedve';
+      magyar.textContent = App.magyarJelentes(sz.szo);
+      var allas = document.createElement('span');
+      allas.className = 'nehez-db' + (sz.most ? ' esedekes' : '');
+      // A dobozok jelzik, hol tart a szo a megtanulas fele.
+      var pottyok = '';
+      for (var i = 0; i < Tarolo.DOBOZ_SZAM; i++) pottyok += i < sz.doboz ? '●' : '○';
+      allas.textContent = pottyok + ' ' + (sz.most ? 'esedékes' : App.relativNap(sz.esedekes));
+      allas.title = sz.doboz + '/' + Tarolo.DOBOZ_SZAM + ' lépés a megtanulásig';
       li.appendChild(angol);
       li.appendChild(magyar);
-      li.appendChild(db);
+      li.appendChild(allas);
       lista.appendChild(li);
     });
-    $('p-nehez-ures').hidden = nehez.length > 0;
+    $('p-nehez-ures').hidden = ismetlendo.length > 0;
+    $('p-gyakorlo-gomb').disabled = esedekes === 0;
+    $('p-gyakorlo-gomb').textContent = esedekes
+      ? 'Gyakorló rejtvény indítása (' + esedekes + ' szó)'
+      : 'Most nincs esedékes szó';
+    sajatListaKirajzol();
   }
+
+  /* ---------- Sajat szavak ---------- */
+
+  function sajatListaKirajzol() {
+    var lista = $('p-sajat-lista');
+    lista.innerHTML = '';
+    Tarolo.sajatSzavak().slice().reverse().forEach(function (p) {
+      var li = document.createElement('li');
+      var angol = document.createElement('strong');
+      angol.textContent = p[0].toLowerCase();
+      var magyar = document.createElement('span');
+      magyar.textContent = p[1];
+      var torles = document.createElement('button');
+      torles.type = 'button';
+      torles.className = 'gomb gomb-kicsi gomb-halvany';
+      torles.textContent = 'Törlés';
+      torles.setAttribute('aria-label', p[0].toLowerCase() + ' törlése');
+      torles.addEventListener('click', function () {
+        Tarolo.sajatSzotTorol(p[0]);
+        App.szokeszletFrissit();
+        sajatListaKirajzol();
+        $('p-uj-uzenet').textContent = p[0].toLowerCase() + ' törölve.';
+      });
+      li.appendChild(angol);
+      li.appendChild(magyar);
+      li.appendChild(torles);
+      lista.appendChild(li);
+    });
+  }
+
+  $('p-uj-urlap').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var uzenet = $('p-uj-uzenet');
+    var angol = $('p-uj-angol').value.trim().toUpperCase();
+    var magyar = $('p-uj-magyar').value.trim().replace(/\s+/g, ' ');
+    if (!/^[A-Z]+$/.test(angol)) {
+      uzenet.textContent = 'Az angol szó csak betűkből állhat (szóköz, kötőjel és ékezet nélkül).';
+      return;
+    }
+    if (angol.length < 3 || angol.length > 14) {
+      uzenet.textContent = 'Az angol szó 3–14 betűs lehet, hogy beférjen a rácsba.';
+      return;
+    }
+    if (!magyar) {
+      uzenet.textContent = 'Írj hozzá magyar meghatározást is.';
+      return;
+    }
+    var meglevo = App.magyarJelentes(angol);
+    if (meglevo) {
+      uzenet.textContent = 'Ez a szó már szerepel a szószedetben: „' + meglevo + '”.';
+      return;
+    }
+    Tarolo.sajatSzotHozzaad(angol, magyar);
+    App.szokeszletFrissit();
+    sajatListaKirajzol();
+    $('p-uj-angol').value = '';
+    $('p-uj-magyar').value = '';
+    uzenet.textContent = angol.toLowerCase() + ' felvéve. A következő rejtvényekben már szerepelhet.';
+    $('p-uj-angol').focus();
+  });
+
+  $('p-gyakorlo-gomb').addEventListener('click', function () {
+    bezar();
+    App.gyakorloInditas();
+  });
 
   function emlekeztetoKirajzol(uzenet) {
     var beall = Tarolo.beallitasok();

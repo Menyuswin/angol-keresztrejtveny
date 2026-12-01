@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { generateKeys } from "../scripts/vapid-keys.mjs";
-import worker, { reminderDue, inactiveDays, calendarText } from "../src/index.js";
+import worker, { reminderDue, inactiveDays, calendarText, reviewData, reviewCount, reminderBody } from "../src/index.js";
 import { encryptPayload, vapidAuthorization } from "../src/webpush.js";
 
 const { subtle } = crypto;
@@ -192,4 +192,17 @@ test("Cron lapozás, kézbesítés és 404/410 takarítás", async t => {
   assert.equal(await env.SUBS.get("sub:2"), null);
   assert.equal((await env.SUBS.get("sub:3")).lastNotified, now);
   assert.equal(statuses.length, 0);
+});
+
+test("Ismétlési görbe: érvényesítés és üzenet", () => {
+  const base = Date.parse("2026-12-01T18:00:00Z");
+  assert.equal(reviewData([1, 2, "x"], base), null);
+  assert.equal(reviewData(new Array(32).fill(0), base), null);
+  assert.equal(reviewData([-1], base), null);
+  const record = { tz: "Europe/Budapest", hour: 18, lastActive: base, reminderDays: 3,
+    review: reviewData([2, 4, 4, 9, 12], base) };
+  assert.equal(reviewCount(record, base + 3 * day + hour), 9);
+  assert.equal(reviewCount(record, base + 40 * day), 12);          // a görbe vége után az utolsó érték
+  assert.equal(reminderBody(record, base + 3 * day), "3 napja nem gyakoroltál. 9 szó vár ismétlésre. 🔤");
+  assert.equal(reminderBody({ ...record, review: null }, base + 3 * day), "3 napja nem gyakoroltál. Egy gyors rejtvény? 🔤");
 });

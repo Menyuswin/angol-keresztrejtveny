@@ -40,6 +40,28 @@ function timestamp(value, now) {
   return Math.min(now, value);
 }
 
+/* Ismétlési görbe a klienstől: hány szó lesz esedékes a `base` utáni
+ * 0..30. napon (halmozva). Hiányzó vagy hibás érték: nincs ismétlési adat. */
+export function reviewData(counts, base) {
+  if (!Array.isArray(counts) || counts.length < 1 || counts.length > 31) return null;
+  if (!counts.every(n => Number.isInteger(n) && n >= 0 && n <= 100000)) return null;
+  return { base, counts };
+}
+
+export function reviewCount(record, now) {
+  const r = record.review;
+  if (!r || !Array.isArray(r.counts) || !r.counts.length) return 0;
+  const i = Math.max(0, Math.min(r.counts.length - 1, Math.floor((now - r.base) / DAY)));
+  return r.counts[i];
+}
+
+export function reminderBody(record, now) {
+  const days = inactiveDays(record, now);
+  const review = reviewCount(record, now);
+  return days + " napja nem gyakoroltál. " +
+    (review > 0 ? review + " szó vár ismétlésre. 🔤" : "Egy gyors rejtvény? 🔤");
+}
+
 function hourFormat(tz) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" });
 }
@@ -59,8 +81,9 @@ async function subscriptionData(data, now) {
   if (typeof data.tz === "string" && !/^[+-]/.test(data.tz)) {
     try { tz = hourFormat(data.tz).resolvedOptions().timeZone; } catch { /* use Budapest */ }
   }
+  const lastActive = timestamp(data.lastActive, now);
   return { id: data.id.toLowerCase(), subscription: { endpoint: subscription.endpoint, keys: { p256dh, auth } },
-    reminderDays, hour, tz, lastActive: timestamp(data.lastActive, now) };
+    reminderDays, hour, tz, lastActive, review: reviewData(data.reviewCounts, lastActive) };
 }
 
 // Az inaktivitási határ 6 órával rövidebb a teljes napoknál, hogy a napi egy
@@ -192,7 +215,10 @@ async function handle(request, env) {
     } else if (path === "/subscribe") {
       const next = await subscriptionData(data, now);
       const old = await kv.get(key, "json");
-      next.lastActive = Math.max(old?.lastActive ?? 0, next.lastActive);
+      if ((old?.lastActive ?? 0) > next.lastActive) {
+        next.lastActive = old.lastActive;
+        next.review = old.review ?? next.review;
+      }
       next.lastNotified = old?.lastNotified ?? null;
       next.lastTest = old?.lastTest ?? null;
       await kv.put(key, JSON.stringify(next));
@@ -201,9 +227,13 @@ async function handle(request, env) {
       if (!record) throw new HttpError(404, "Ismeretlen feliratkozás");
       if (path === "/ping") {
         const active = timestamp(data.lastActive, now);
-        if (active > record.lastActive) {
+        if (active >= record.lastActive) {
+          const review = reviewData(data.reviewCounts, active);
+          const changed = active > record.lastActive ||
+            JSON.stringify(review?.counts) !== JSON.stringify(record.review?.counts);
           record.lastActive = active;
-          await kv.put(key, JSON.stringify(record));
+          if (review) record.review = review;
+          if (changed) await kv.put(key, JSON.stringify(record));
         }
       } else {
         if (record.lastTest != null && now - record.lastTest < 300000)
@@ -230,8 +260,7 @@ export async function runScheduled(env, now) {
       try {
         const record = await env.SUBS.get(name, "json");
         if (!record || !reminderDue(record, now)) continue;
-        const days = inactiveDays(record, now);
-        if (await deliver(record, env, name, days + " napja nem gyakoroltál. Egy gyors rejtvény? 🔤")) {
+        if (await deliver(record, env, name, reminderBody(record, now))) {
           record.lastNotified = now;
           await env.SUBS.put(name, JSON.stringify(record));
         }

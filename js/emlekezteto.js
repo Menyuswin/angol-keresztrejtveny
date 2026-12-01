@@ -114,7 +114,8 @@
       reminderDays: beall.emlekeztetoNap,
       hour: beall.ora,
       tz: idozona(),
-      lastActive: utolsoAktivitas || Date.now()
+      lastActive: utolsoAktivitas || Date.now(),
+      reviewCounts: global.Tarolo.ismetlesGorbe(utolsoAktivitas || Date.now())
     });
   }
 
@@ -168,7 +169,8 @@
     try { utolso = Number(localStorage.getItem(PING_KULCS)) || 0; } catch (e) { /* */ }
     if (!kenyszer && Date.now() - utolso < PING_KOZ) return;
     try { localStorage.setItem(PING_KULCS, String(Date.now())); } catch (e) { /* */ }
-    kuld('/ping', { id: beall.id, lastActive: utolsoAktivitas || Date.now() }).catch(function (h) {
+    var ido = utolsoAktivitas || Date.now();
+    kuld('/ping', { id: beall.id, lastActive: ido, reviewCounts: global.Tarolo.ismetlesGorbe(ido) }).catch(function (h) {
       // Ha a szerver mar nem ismeri a feliratkozast, csendben ujraregisztralunk.
       if (h.status === 404) frissit(utolsoAktivitas).catch(function () {});
     });

@@ -60,6 +60,23 @@ Négy nehézségi szint: Könnyű (12 szó), Közepes (18), Nehéz (26), Profi (
 fordításaid) vagy *Csak a gyakori szavak*. A választás megmarad, a félbehagyott
 rejtvény pedig a saját forrásával folytatódik.
 
+## Módok
+
+- **Véletlen:** minden indításnál új, véletlen rejtvény (eddigi működés).
+- **Gyakorló (ismétlés):** a korábban felfedett szavakat teszi a rejtvénybe,
+  amikor esedékesek. Egy felfedett szó ismétlésre kerül. Ha egymás után
+  segítség nélkül megfejted 1, 3, majd 7 nap elteltével, megtanultnak számít
+  (Leitner-módszer). Egy újabb felfedés visszadobja az elejére. A rácsban
+  „ismétlés” címke jelzi ezeket a szavakat.
+- **Napi rejtvény:** a dátumból és a szintből generált rejtvény, mindenkinek
+  ugyanaz (az alap szószedetből, az appban felvett szavak nélkül). Megoldás
+  után az eredmény megosztható, iPaden a megosztás-lappal, máshol a
+  vágólapon át.
+
+Minden rejtvény végén megjelenik a szavak listája a magyar jelentéssel, és a
+hangszóró gombra az eszköz kiejti az angol szót (a böngésző beépített
+beszédhangjával, internet nélkül is).
+
 ## Eredmények és mentés
 
 - **Félbehagyott rejtvény:** a rács minden beírás után elmentődik. Az app
@@ -72,6 +89,9 @@ rejtvény pedig a saját forrásával folytatódik.
   szintenkénti legjobb és átlagos idő, a legutóbbi 20 rejtvény, valamint az
   *Ismételd át* lista, vagyis a legtöbbször felfedett szavak magyar
   jelentéssel.
+- **Saját szó felvétele** (Eredmények panel): angol szó (3–14 betű) és magyar
+  meghatározás. A felvett szavak a saját szavak közé kerülnek, csak az adott
+  eszközön, és a biztonsági mentés részei.
 - **Biztonsági mentés:** *Mentés fájlba* (iPaden a megosztás-lapra kerül:
   Fájlok, AirDrop, e-mail) és *Visszatöltés fájlból*. Ez összefésül, így
   duplikátum nem keletkezik. Az adatok csak az adott eszközön, a böngészőben
@@ -82,7 +102,8 @@ rejtvény pedig a saját forrásával folytatódik.
 Az *Eredmények* panelen beállítható, hány nap kihagyás után és hány órakor
 szóljon az app.
 
-- **Push-értesítés:** akkor is megjelenik, ha az app zárva van. iPaden csak a
+- **Push-értesítés:** akkor is megjelenik, ha az app zárva van, és megírja,
+  hány szó vár ismétlésre. iPaden csak a
   kezdőképernyőre telepített appból működik (iPadOS 16.4 vagy újabb). Az
   ellenőrzést és a küldést egy kis Cloudflare Worker végzi (`worker/`, lásd
   a [worker/README.md](worker/README.md) fájlt). Ez csak egy véletlen

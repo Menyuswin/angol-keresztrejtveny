@@ -740,5 +740,10 @@ window.SZOSZEDET_GYAKORI = [
   ["YIELD","enged, hozam"]
 ];
 // A teljes keszlet; a sajat szavak kulon is elerhetok a "csak a sajat szavaim" beallitashoz.
-window.SZOSZEDET_SAJAT = window.SZOSZEDET;
-window.SZOSZEDET = window.SZOSZEDET_SAJAT.concat(window.SZOSZEDET_GYAKORI);
+window.SZOSZEDET_SAJAT_ALAP = window.SZOSZEDET;
+// A napi rejtveny ebbol keszul (az appban felvett szavak nelkul), hogy
+// mindenkinek ugyanaz legyen.
+window.SZOSZEDET_ALAP = window.SZOSZEDET_SAJAT_ALAP.concat(window.SZOSZEDET_GYAKORI);
+// Az app indulaskor ezekhez fuzi hozza az appban felvett sajat szavakat.
+window.SZOSZEDET_SAJAT = window.SZOSZEDET_SAJAT_ALAP;
+window.SZOSZEDET = window.SZOSZEDET_ALAP;

@@ -137,14 +137,18 @@
   /* Egyetlen generalasi kiserlet: a jeloltekbol addig rakunk le szavakat,
    * amig el nem erjuk a celszamot. Ezert a jeloltlista jocskan nagyobb a
    * celnal - amelyik szo nem illeszkedik, azt egyszeruen atugorjuk. */
-  function egyKiserlet(jeloltek, meret, rnd, cel) {
+  function egyKiserlet(jeloltek, meret, rnd, cel, elonyben) {
     var racs = racsKeszit(meret);
     var lerakottak = [];
     var hasznalt = {};
+    elonyben = elonyben || {};
 
-    // Hossz szerint csokkeno: a hosszu szavak adjak a vazat.
+    // Az elonyben reszesitett (ismetlendo) szavak elore kerulnek, hogy
+    // biztosan helyet kapjanak; azon belul hossz szerint csokkeno sorrend,
+    // mert a hosszu szavak adjak a vazat.
     var sorrend = jeloltek.slice().sort(function (a, b) {
-      return b.answer.length - a.answer.length;
+      var pa = elonyben[a.answer] ? 1 : 0, pb = elonyben[b.answer] ? 1 : 0;
+      return (pb - pa) || (b.answer.length - a.answer.length);
     });
 
     for (var i = 0; i < sorrend.length && lerakottak.length < cel; i++) {
@@ -229,7 +233,9 @@
   }
 
   /* Fo belepesi pont.
-   * beallitas: { szavak: [[ANGOL, magyar], ...], darab, meret, mag } */
+   * beallitas: { szavak: [[ANGOL, magyar], ...], darab, meret, mag, elonyben }
+   * elonyben: ANGOL szavak listaja, amelyeket lehetoleg be kell tenni
+   * (gyakorlo mod); a kesz feladvanyban ezek `ismetles: true` jelolest kapnak. */
   function general(beallitas) {
     var keszlet = beallitas.szavak.map(function (s) {
       return { answer: s[0], clue: s[1] };
@@ -241,6 +247,16 @@
     // Csak olyan szo johet szoba, ami belefer a racsba.
     keszlet = keszlet.filter(function (t) { return t.answer.length <= meret; });
 
+    var elonyben = {};
+    (beallitas.elonyben || []).forEach(function (a) { elonyben[a] = true; });
+    var elsobbsegi = keszlet.filter(function (t) { return elonyben[t.answer]; });
+    var tobbi = elsobbsegi.length
+      ? keszlet.filter(function (t) { return !elonyben[t.answer]; })
+      : keszlet;
+    function elsobbsegiSzam(e) {
+      return e.lerakottak.filter(function (l) { return elonyben[l.szo]; }).length;
+    }
+
     // Bo jeloltlista kell, hogy a celszamot biztosan elerjuk.
     var jeloltSzam = Math.min(keszlet.length, Math.max(darab * 12, 300));
 
@@ -250,18 +266,28 @@
     // de amint teli a racs, megallunk, igy ez altalaban 1-2 kiserlet.
     for (var kiserlet = 0; kiserlet < 40; kiserlet++) {
       var rnd = rngKeszit(mag + kiserlet * 7919);
-      var valogatott = veletlenSorrend(keszlet, rnd).slice(0, jeloltSzam);
+      var valogatott = elsobbsegi.length
+        ? veletlenSorrend(elsobbsegi, rnd).concat(veletlenSorrend(tobbi, rnd)).slice(0, jeloltSzam)
+        : veletlenSorrend(keszlet, rnd).slice(0, jeloltSzam);
 
-      var eredmeny = egyKiserlet(valogatott, meret, rnd, darab);
-      if (!legjobb || eredmeny.lerakottak.length > legjobb.lerakottak.length) {
+      var eredmeny = egyKiserlet(valogatott, meret, rnd, darab, elonyben);
+      // Elsosorban a teli racs szamit, masodsorban a minel tobb ismetlendo szo.
+      var pont = eredmeny.lerakottak.length * 1000 + elsobbsegiSzam(eredmeny);
+      if (!legjobb || pont > legjobb.pont) {
         legjobb = eredmeny;
+        legjobb.pont = pont;
       }
-      if (legjobb.lerakottak.length >= darab) break;
+      var teli = legjobb.lerakottak.length >= darab;
+      // Ismetlendo szavaknal par extra kiserlettel tobbet probalunk elhelyezni.
+      if (teli && (!elsobbsegi.length || kiserlet >= 5 ||
+          elsobbsegiSzam(legjobb) >= Math.min(elsobbsegi.length, darab))) break;
     }
 
     var feladvany = levag(legjobb);
     feladvany.mag = mag;
-    return szamoz(feladvany);
+    szamoz(feladvany);
+    feladvany.szavak.forEach(function (sz) { if (elonyben[sz.szo]) sz.ismetles = true; });
+    return feladvany;
   }
 
   global.Keresztrejtveny = { general: general, rngKeszit: rngKeszit };
