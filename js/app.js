@@ -740,7 +740,9 @@
 
   elem['szoszedet-meret'].textContent =
     'A szószedet ' + window.SZOSZEDET.length + ' szót tartalmaz.';
-  elem['verzio'].textContent = window.SZOSZEDET.length + ' szó';
+  var gyakori = (window.SZOSZEDET_GYAKORI || []).length;
+  elem['verzio'].textContent = (window.SZOSZEDET.length - gyakori) + ' saját mentett fordítás + ' +
+    gyakori + ' gyakran használt szó';
 
   // Hatterbe kerules (appvaltas, kepernyozar, bezaras): mentes es oramegallitas.
   document.addEventListener('visibilitychange', function () {

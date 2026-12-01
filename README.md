@@ -93,7 +93,8 @@ szóljon az app.
 ```
 index.html         a felület váza
 css/style.css      megjelenés (világos/sötét mód, nyomtatási nézet)
-js/data.js         a szószedet: 1274 [ANGOL, magyar] pár
+js/data.js         a saját szószedet: 1274 [ANGOL, magyar] pár
+js/data-gyakori.js gyakran használt szavak kiegészítésként
 js/crossword.js    a rácsgeneráló motor
 js/app.js          a játéklogika és a felhasználói felület
 js/tarolo.js       eredmények, félbehagyott rejtvény, beállítások (localStorage)
@@ -136,6 +137,17 @@ feldolgozás:
 
 Az 1891 eredeti sorból így 1274 keresztrejtvénybe illő szó maradt. A kihagyottak
 többsége egész mondat vagy többszavas kifejezés, amely rácsba nem fér bele.
+
+### Gyakran használt szavak (`js/data-gyakori.js`)
+
+A saját szószedetet 734 gyakran használt, középhaladó–haladó szintű szó egészíti
+ki. Forrásuk egy filmfelirat-alapú angol gyakorisági lista
+([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)),
+amelynek kb. az 1500–9000. helye közötti sávjából kézzel válogattunk. Ez ugyanaz
+a sáv, ahová a saját szavak mediánja esik. Kimaradtak a nevek, a trágár szavak,
+a felirat-hangeffektek, a ragozott alakok és az alapszavak. A magyar
+meghatározások úgy készültek, hogy ne árulják el a megfejtést, ezért például a
+*galaxis* → GALAXY típusú szavak kimaradtak.
 
 ## Licenc
 
